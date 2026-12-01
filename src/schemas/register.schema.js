@@ -11,9 +11,7 @@ const registerSchema = z
 
     email: emailSchema,
     password: passwordSchema,
-
-    confirmPassword: z.string().min(8, "Please confirm your password."),
-
+    confirmPassword: z.string().trim().min(1, "Please confirm your password."),
     role: roleSchema,
   })
   .refine((data) => data.password === data.confirmPassword, {

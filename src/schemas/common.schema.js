@@ -9,12 +9,27 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .trim()
-  .min(8, "Password must be at least 8 characters long.")
-  .max(20, "Password cannot exceed 20 characters.")
-  .regex(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/,
-    "Password must contain at least one 1,@,A,a",
-  );
+  .superRefine((val, ctx) => {
+    let message = null;
+
+    if (val.length < 8) {
+      message = "Password must be at least 8 characters long.";
+    } else if (val.length > 20) {
+      message = "Password cannot exceed 20 characters.";
+    } else if (!/[a-z]/.test(val)) {
+      message = "Password must contain a lowercase letter.";
+    } else if (!/[A-Z]/.test(val)) {
+      message = "Password must contain an uppercase letter.";
+    } else if (!/\d/.test(val)) {
+      message = "Password must contain a number.";
+    } else if (!/[^A-Za-z0-9]/.test(val)) {
+      message = "Password must contain a special character.";
+    }
+
+    if (message) {
+      ctx.addIssue({ code: "custom", message });
+    }
+  });
 
 export const roleSchema = z
   .string()

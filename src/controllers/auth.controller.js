@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import bcrypt from "bcrypt";
 import User from "../models/userModel.js";
 import { generateToken } from "../utils/jwt.utils.js";
@@ -112,10 +113,8 @@ export const logout = (req, res, next) => {
 
 export const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
-    console.log(email);
+    const { email } = req.validUser;
     const existingUser = await User.findOne({ email });
-    console.log(existingUser);
 
     if (!existingUser) {
       const err = new Error("Invalid Email");
@@ -123,9 +122,10 @@ export const forgotPassword = async (req, res, next) => {
       return next(err);
     }
 
-    const otp = Math.floor(1000 + Math.random() * 9000);
+    const otp = crypto.randomInt(100000, 1000000);
     existingUser.otp = otp;
     existingUser.OtpExpiry = Date.now() + 5 * 60 * 1000;
+    existingUser.isOtpVerified = false;
     await existingUser.save();
 
     await sendEmail({
@@ -142,6 +142,7 @@ export const forgotPassword = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Otp has been sent on your registered email",
+      otpExpiry: existingUser.OtpExpiry,
     });
   } catch (error) {
     error.status = 400;
@@ -151,39 +152,25 @@ export const forgotPassword = async (req, res, next) => {
 
 export const verifyOtp = async (req, res, next) => {
   try {
-    const { email, otp } = req.body;
-
+    const { email, otp } = req.validUser;
     const existingUser = await User.findOne({ email });
 
-    if (!existingUser) {
-      const err = new Error("Invalid Email");
+    if (!existingUser || !existingUser.otp || !existingUser.OtpExpiry) {
+      const err = new Error("Invalid or expired OTP");
       err.status = 400;
       return next(err);
     }
 
-    if (!otp) {
-      console.log("otp if block");
-      const err = new Error("Invalid Otp");
-      err.status = 400;
-      return next(err);
-    }
-
-    const currentTime = Date.now();
-
-    if (currentTime > existingUser.OtpExpiry.getTime()) {
-      const err = new Error("Otp expired");
-      err.status = 400;
-
+    if (Date.now() > existingUser.OtpExpiry.getTime()) {
       existingUser.otp = null;
       existingUser.OtpExpiry = null;
-      existingUser.save();
-
+      await existingUser.save();
+      const err = new Error("Otp expired");
+      err.status = 400;
       return next(err);
     }
 
-    const isOtpMatched = existingUser.otp == otp;
-
-    if (!isOtpMatched) {
+    if (String(existingUser.otp) !== otp) {
       const err = new Error("Invalid Otp");
       err.status = 400;
       return next(err);
@@ -206,33 +193,20 @@ export const verifyOtp = async (req, res, next) => {
 
 export const resetPassword = async (req, res, next) => {
   try {
-    const { email, password, confirmPassword } = req.body;
-
+    const { email, password } = req.validUser;
     const existingUser = await User.findOne({ email });
 
-    if (!existingUser) {
-      const err = new Error("Invalid Email");
-      err.status = 400;
-      return next(err);
-    }
-
-    if (!existingUser.isOtpVerified) {
+    if (!existingUser || !existingUser.isOtpVerified) {
       const err = new Error("Please verify otp");
       err.status = 400;
       return next(err);
     }
 
-    if (password !== confirmPassword) {
-      const err = new Error("Password not matched");
-      err.status = 400;
-      return next(err);
-    }
-    const hashPassword = await bcrypt.hash(password, 10);
-
-    existingUser.password = hashPassword;
+    existingUser.password = await bcrypt.hash(password, 10);
+    existingUser.isOtpVerified = false;
     await existingUser.save();
 
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       message: "Password Changed successfully",
     });

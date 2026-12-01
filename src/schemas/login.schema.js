@@ -1,10 +1,9 @@
 import { z } from "zod";
-
-import { emailSchema, passwordSchema, roleSchema } from "./common.schema.js";
+import { emailSchema, roleSchema } from "./common.schema.js";
 
 const loginSchema = z.object({
   email: emailSchema,
-  password: passwordSchema,
+  password: z.string().trim().min(1, "Password is required."),
   role: roleSchema,
 });
 

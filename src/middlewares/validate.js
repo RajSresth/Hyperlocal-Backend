@@ -12,14 +12,7 @@ const validate = (schema) => {
       return next(err);
     }
 
-    const { fullname, email, password, role } = result.data;
-
-    req.validUser = {
-      fullname: fullname && fullname.trim(),
-      email: email.trim().toLowerCase(),
-      password: password.trim(),
-      role: role.trim(),
-    };
+    req.validUser = result.data;
     next();
   };
 };
